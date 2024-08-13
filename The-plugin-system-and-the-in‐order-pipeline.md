@@ -13,6 +13,7 @@ The `value` method is similar to `input`. The difference is that when the `outpu
 ### PipelineData
 
 `PipelineData` is a generic class that  wraps around a SpinalHDL `Data` subtype. To use this class as an identity for pipeline registers, `object` identity is used. For example, the predefined pipeline register to store the program counter is defined as follows:
+
 ```scala
 object PC extends PipelineData(UInt(32 bits))
 ```
@@ -53,13 +54,13 @@ Every stage has its own instantiation of `Arbitration` called `arbitration` whic
 
 ## Pipeline
 
-`Pipeline` is a trait that is implemented by the classes that build the pipeline structure. The current implementors are `StaticPipeline` (in-order static pipeline) and `DynamicPipeline` (out-of-order pipeline, work in progress). Most plugins, including those used in this project, do not need to be aware of the underlying pipeline structure and only use the generic `Pipeline` trait.
+`Pipeline` is a trait that is implemented by the classes that build the pipeline structure. The current implementors are `StaticPipeline` (in-order static pipeline) and `DynamicPipeline` (out-of-order pipeline). Most plugins, including those used in this project, do not need to be aware of the underlying pipeline structure and only use the generic `Pipeline` trait.
 
 The full definition of this trait can be found in `Pipeline.scala`, its most imported methods are listed here:
 
 - `config`: returns the `Config` object of the `Pipeline`. This object contains global configuration, most importantly `xlen` which is the bit-width of the processor being built (see `Config.scala`);
 - `data`: returns the `StandardPipelineData` object containing the predefined [`PipelineData` objects](#pipelinedata) (see `PipelineData.scala`);
-- `service[T]`: returns the [service](#services) of type `T`.
+- `service[T]`: returns the [service](#services) of type `T` (see also `hasService[T]: Boolean` and `serviceOption[T]: Option[T]` for services that can be optionally included in the pipeline).
 
 ## Plugins
 
@@ -74,6 +75,7 @@ Plugins have access to the `Pipeline` and `Config` objects through the `pipeline
 Plugins can use the `plug` method to add logic to stages. Most often, logic is added as an [`Area`](https://spinalhdl.github.io/SpinalDoc-RTD/master/SpinalHDL/Structuring/area.html). When doing this, the `Area` will automatically be named as the plugin class so that all added signals are prefixed with this name.
 
 A typical plugins looks something like this:
+
 ```scala
 // Plugin[Pipeline] means we don't need to know the
 // pipeline structure
@@ -88,7 +90,7 @@ class SomePlugin(stage: Stage) extends Plugin[Pipeline] {
       // Create logic
       // For example, this will be named
       // SomePlugin_someBool in Verilog
-      val someBool = Bool
+      val someBool = Bool()
     }
   }
 }
@@ -98,7 +100,7 @@ In this example, the plugin only adds logic to a single stage which is provided 
 
 ## Services
 
-Services are traits that can be implemented by plugins and used by other plugins. Currently, all service traits are defined in `Services.scala`. The `getService` method defined in the `Pipeline` trait can be used to get access to the plugin that implements a certain trait. The rest of this section will describe some of the most important services.
+Services are traits that can be implemented by plugins and used by other plugins. Currently, all service traits are defined in `Services.scala`. The `service` method defined in the `Pipeline` trait can be used to get access to the plugin that implements a certain trait. The rest of this section will describe some of the most important services.
 
 ### DecoderService
 
@@ -121,7 +123,7 @@ class MachineMode(stage: Stage) extends Plugin[Pipeline] {
     val ECALL = M"00000000000000000000000001110011"
   }
   override def setup(): Unit = {
-    pipeline.getService[DecoderService].configure {config =>
+    pipeline.service[DecoderService].configure {config =>
       config.addDefault(Map(Data.ECALL -> False))
       config.addDecoding(Opcodes.ECALL, InstructionType.I,
                          Map(Data.ECALL -> True))
@@ -148,7 +150,7 @@ As an example, the `jal` instruction performs a program-counter-relative jump sp
 
 ```scala
 override def setup(): Unit = {
-  val alu = pipeline.getService[IntAluService]
+  val alu = pipeline.service[IntAluService]
   alu.addOperation(Opcodes.JAL, alu.AluOp.ADD,
                    alu.Src1Select.PC,
                    alu.Src2Select.IMM)
@@ -158,7 +160,7 @@ override def build(): Unit = {
   stage plug new Area {
     import stage._
 
-    val alu = pipeline.getService[IntAluService]
+    val alu = pipeline.service[IntAluService]
     val target = value(alu.resultData)
     ...
   }
@@ -168,13 +170,3 @@ override def build(): Unit = {
 ### JumpService
 
 The `JumpService` trait offers the functionality to make the pipeline perform a jump. Its `jump` method takes the `Stage` that performs the jump and the target address as argument.
-
-## Debugging tips
-
-We will conclude this section by providing some tips of how to interpret the `VCD` file generated by simulating the processor. To easily visualize what happens in each stage, it is best to always show a few common signals of all of them. Use the following as a starting point:
-
-- `in_PC`: the program counter of the current instruction in the stage;
-- `in_IR`: the instruction register. A helper script is provided (`Tools/disas.py`) to automatically disassemble this signal. It can be used by right-clicking on the signal in GTKWave and going to "Data Format" -> "Translate Filter Process" -> "Enable and Select". Make sure the RISC-V toolchain is in your `PATH` when using this script;
-- `arbitration_isValid`: indicates when the current instruction is valid.
-
-Multiple signals can be grouped by selecting them and pressing "G". It is useful to group all signals belonging to the same stage.
