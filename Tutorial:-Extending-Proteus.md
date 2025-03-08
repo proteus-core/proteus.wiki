@@ -67,6 +67,11 @@ You can use the files in the `newlib` directory as a template for running the
 simulation (`make smash.bin` in this directory if `smash.c` was saved
 here). The standard input of the simulator
 will be attached to the standard input of the program running in the simulator.
+
+Currently, speculative loads issued by the dynamic pipeline can interfere with
+how I/O is implemented in the simulator, so it is strongly recommended to
+simulate the in-order pipeline by building `make -C sim CORE=riscv.CoreExtMem`.
+
 Therefore, the program can be run as follows (which might take a second or two):
 
 ```shell
