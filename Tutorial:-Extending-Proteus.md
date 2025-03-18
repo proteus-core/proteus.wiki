@@ -10,7 +10,7 @@ the return address is decrypted again.
 The extension will be implemented in two steps. First, the encryption and
 decryption functionality is added while using a hard-coded key. Then, a new
 instruction should be implemented to dynamically set the key from software. But
-before creating this return address smashing defence, you are asked to create a
+before creating this return address smashing defense, you are asked to create a
 proof-of-concept attack.
 
 ## Exploiting a buffer overflow on RISC-V
@@ -80,7 +80,7 @@ stdin: 48 65 6c 6c 6f
 ```
 
 If you implement your payload in `shellcode.s`, you can compile to it to a
-binary file that you can then supply as the imput to the simulation.
+binary file that you can then supply as the input to the simulation.
 
 First, create a link script `shellcode.ld`:
 
